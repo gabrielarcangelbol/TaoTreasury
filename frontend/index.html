@@ -918,7 +918,9 @@
             event.preventDefault();
             const sender = document.getElementById('transferSender').value;
             const sourceMethod = document.getElementById('transferSourceMethod').value;
-            const sourceAccount = document.getElementById('transferSourceAccount').value;
+            const sourceAccount = (ACCOUNT_STANDARDS[sourceMethod] || []).length > 0
+                ? document.getElementById('transferSourceAccount').value
+                : 'Physical Cash';
 
             // Robust balance enforcement: cap against the SPECIFIC source
             // account's real balance (in whichever currency it actually holds),
@@ -941,7 +943,12 @@
             const destAmount = finalSourceAmount * exchangeFactor;
 
             const destMethod = document.getElementById('transferDestMethod').value;
-            const destAccount = document.getElementById('transferDestAccount').value;
+            // Same convention as the Payment form: a method with no accounts
+            // (Cash USD) is labeled "Physical Cash" rather than left blank —
+            // otherwise an empty string here gets mistaken for "missing" later.
+            const destAccount = (ACCOUNT_STANDARDS[destMethod] || []).length > 0
+                ? document.getElementById('transferDestAccount').value
+                : 'Physical Cash';
             const submitBtn = event.target.querySelector('button[type="submit"]');
 
             const record = {
@@ -1102,8 +1109,8 @@
                 if (p.type === 'transfer') {
                     const destAmount = p.destUsd !== null ? p.destUsd : p.usd;
                     if (!isVesMethod(p.method) && p.sender === custodian && p.method === method && p.account === account) total -= p.usd;
-                    const dMethod = p.destMethod || p.method;
-                    const dAccount = p.destAccount || p.account;
+                    const dMethod = p.destMethod != null ? p.destMethod : p.method;
+                    const dAccount = p.destAccount != null ? p.destAccount : p.account;
                     if (!isVesMethod(dMethod) && p.receiver === custodian && dMethod === method && dAccount === account) total += destAmount;
                 } else if (!isVesMethod(p.method) && p.custodian === custodian && p.method === method && p.destination === account) {
                     total += p.usd;
@@ -1184,18 +1191,20 @@
             paymentRecords.forEach(p => {
                 if(p.type === 'transfer') {
                     const destAmount = p.destUsd !== null ? p.destUsd : p.usd;
+                    const finalDestMethod = p.destMethod != null ? p.destMethod : p.method;
+                    const finalDestAccount = p.destAccount != null ? p.destAccount : p.account;
                     const sourceIsVes = isVesMethod(p.method);
-                    const destIsVes = isVesMethod(p.destMethod || p.method);
+                    const destIsVes = isVesMethod(finalDestMethod);
 
                     // USD pool: only touched by the legs that are actually USD.
                     if (!sourceIsVes) addToBreakdown(p.sender, p.method, p.account, -p.usd);
-                    if (!destIsVes) addToBreakdown(p.receiver, p.destMethod || p.method, p.destAccount || p.account, destAmount);
+                    if (!destIsVes) addToBreakdown(p.receiver, finalDestMethod, finalDestAccount, destAmount);
 
                     // VES pool: only touched by the legs that are actually Bs.
                     if (sourceIsVes) addToVesBreakdown(p.sender, p.method, p.account, -p.ves);
                     if (destIsVes) addToVesBreakdown(p.receiver, p.destMethod, p.destAccount, p.destVes || 0);
 
-                    const sameChannel = (p.destMethod || p.method) === p.method && (p.destAccount || p.account) === p.account;
+                    const sameChannel = finalDestMethod === p.method && finalDestAccount === p.account;
                     const channelHtml = sameChannel
                         ? `<div class="text-sm font-medium text-slate-800">${METHOD_LABELS[p.method] || p.method}</div><div class="text-xs text-slate-500 mt-0.5">${p.account}</div>`
                         : `<div class="text-sm font-medium text-slate-800">${METHOD_LABELS[p.method] || p.method} <i class="fa-solid fa-arrow-right text-slate-300 mx-1"></i> ${METHOD_LABELS[p.destMethod] || p.destMethod}</div><div class="text-xs text-slate-500 mt-0.5">${p.account} → ${p.destAccount}</div>`;
