@@ -674,7 +674,7 @@
             showLoginScreen();
         }
 
-        document.addEventListener('DOMContentLoaded', async () => {
+        async function checkAuthAndInit() {
             // Resume an existing session (e.g. page refresh) without asking to log in again.
             const { data } = await db.auth.getSession();
             if (!data.session) {
@@ -690,6 +690,17 @@
                 return;
             }
             showApp(refreshed.session);
+        }
+
+        document.addEventListener('DOMContentLoaded', checkAuthAndInit);
+
+        // Mobile Safari/Chrome often restore the page from their back-forward
+        // cache (bfcache) instead of reloading it — DOMContentLoaded does NOT
+        // fire in that case, so the page could sit there showing whatever
+        // (possibly stale/zeroed) state it had when you left, without ever
+        // re-checking the session. Re-run the check whenever that happens.
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) checkAuthAndInit();
         });
 
         function generateAccountOptionsHtml(methodStr, selectedValue = "") {
@@ -718,7 +729,12 @@
             const updatedList = [];
             rows.forEach(row => {
                 const methodVal = row.querySelector('.method-select').value;
-                const destVal = row.querySelector('.dest-select').value;
+                const rawDestVal = row.querySelector('.dest-select').value;
+                // Methods with no accounts (Cash USD) leave the select empty —
+                // label that "Physical Cash" instead of storing an empty
+                // string, so it merges correctly with every other Cash USD
+                // entry instead of showing up as a separate, unlabeled bucket.
+                const destVal = (ACCOUNT_STANDARDS[methodVal] || []).length > 0 ? rawDestVal : 'Physical Cash';
                 const amountVal = parseFloat(row.querySelector('.amount-input').value) || 0;
                 updatedList.push({ method: methodVal, destination: destVal, amount: amountVal });
             });
