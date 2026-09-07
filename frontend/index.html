@@ -930,12 +930,30 @@
             if (isVesMethod(sourceMethod)) {
                 const requestedVes = parseFloat(document.getElementById('transferVes').value) || 0;
                 const availableVes = computeVesBucketBalance(sender, sourceMethod, sourceAccount);
+                if (requestedVes - availableVes > 0.005) {
+                    const proceed = confirm(
+                        `${sender} only has Bs ${availableVes.toLocaleString('es-VE', {minimumFractionDigits: 2})} available in ${METHOD_LABELS[sourceMethod] || sourceMethod} (${sourceAccount}), ` +
+                        `not the Bs ${requestedVes.toLocaleString('es-VE', {minimumFractionDigits: 2})} entered.\n\n` +
+                        `Continue and register only Bs ${availableVes.toLocaleString('es-VE', {minimumFractionDigits: 2})}?\n\n` +
+                        `(Cancel this and check — the money might actually be sitting in a different account or method for ${sender}.)`
+                    );
+                    if (!proceed) return;
+                }
                 finalVes = Math.min(requestedVes, availableVes);
                 const rate = parseFloat(document.getElementById('transferRate').value) || 1;
                 finalSourceAmount = finalVes / rate;
             } else {
                 const requestedAmount = parseFloat(document.getElementById('transferAmount').value) || 0;
                 const availableUsd = computeUsdBucketBalance(sender, sourceMethod, sourceAccount);
+                if (requestedAmount - availableUsd > 0.005) {
+                    const proceed = confirm(
+                        `${sender} only has $${availableUsd.toFixed(2)} available in ${METHOD_LABELS[sourceMethod] || sourceMethod} (${sourceAccount}), ` +
+                        `not the $${requestedAmount.toFixed(2)} entered.\n\n` +
+                        `Continue and register only $${availableUsd.toFixed(2)}?\n\n` +
+                        `(Cancel this and check — the money might actually be sitting in a different account or method for ${sender}.)`
+                    );
+                    if (!proceed) return;
+                }
                 finalSourceAmount = Math.min(requestedAmount, availableUsd);
             }
 
