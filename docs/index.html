@@ -426,7 +426,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Exchange Factor</label>
-                            <input type="number" step="0.0001" id="transferExchangeFactor" oninput="updateDestPreview()" value="1.00" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            <input type="number" step="any" id="transferExchangeFactor" oninput="updateDestPreview()" value="1.00" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
                             <p class="text-[10px] text-slate-500 mt-1">1.00 = no fee. E.g. 0.95 for a 5% fee converting Zelle → USDT.</p>
                         </div>
                         <div>
@@ -1246,7 +1246,7 @@
                     const transferRateCell = p.rate ? `<span class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded px-2 py-1 whitespace-nowrap">${p.rate} Bs/${p.rateCurrency === 'EUR' ? '€' : '$'}</span>` : `<span class="text-slate-300 text-xs">—</span>`;
 
                     const amountHtml = Math.abs(destAmount - p.usd) > 0.005
-                        ? `<div class="text-right"><div class="font-bold text-slate-900">$${destAmount.toFixed(2)}</div><div class="text-[10px] text-slate-400">from $${p.usd.toFixed(2)} (×${(p.exchangeFactor || 1).toFixed(4)})</div></div>`
+                        ? `<div class="text-right"><div class="font-bold text-slate-900">$${destAmount.toFixed(2)}</div><div class="text-[10px] text-slate-400">from $${p.usd.toFixed(2)} (×${+(p.exchangeFactor || 1).toFixed(8)})</div></div>`
                         : `$${p.usd.toFixed(2)}`;
 
                     const vesMovementHtml = [
