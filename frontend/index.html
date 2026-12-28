@@ -74,12 +74,18 @@
                 <p id="syncStatus" class="text-xs mt-2 text-slate-400"><i class="fa-solid fa-circle-notch fa-spin"></i> Connecting to database...</p>
                 <p class="text-xs mt-1 text-slate-400"><i class="fa-solid fa-user-circle"></i> <span id="currentUserEmail"></span> · <button onclick="handleLogout()" class="underline hover:text-white">Log out</button></p>
             </div>
-            <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+            <div class="flex flex-col sm:flex-row sm:flex-wrap md:justify-end gap-3 w-full md:w-auto">
                 <button onclick="openInitialBalanceModal()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm">
                     <i class="fa-solid fa-scale-balanced"></i> Initial Balances
                 </button>
                 <button onclick="openTransferModal()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm">
                     <i class="fa-solid fa-right-left"></i> Internal Transfer
+                </button>
+                <button onclick="openProductsModal()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-boxes-stacked"></i> Products
+                </button>
+                <button onclick="openExpenseModal()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-lg shadow-rose-500/30">
+                    <i class="fa-solid fa-minus"></i> Register Expense
                 </button>
                 <button onclick="openModal()" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-500/30">
                     <i class="fa-solid fa-plus"></i> Register Payment
@@ -315,6 +321,238 @@
         </div>
     </div>
 
+    <!-- Expense / Investment Modal -->
+    <div id="expenseModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 custom-scrollbar">
+            <div class="bg-slate-50 px-6 py-4 flex justify-between items-center border-b border-slate-100 sticky top-0 z-10">
+                <h3 class="text-lg font-bold text-slate-800">Register Expense / Investment</h3>
+                <button type="button" onclick="closeExpenseModal()" class="text-slate-400 hover:text-rose-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <form id="expenseForm" onsubmit="addExpense(event)" class="p-6 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+                        <input type="date" id="expDate" required class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                        <select id="expCategory" onchange="onExpenseCategoryChange()" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500"></select>
+                        <p id="expKindHint" class="text-[10px] text-slate-400 mt-1"></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Paid to (supplier, platform, service)</label>
+                        <input type="text" id="expPayee" list="payeeList" placeholder="e.g. Meta, Movistar, Kelly Liu" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500">
+                        <datalist id="payeeList"></datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Order / ID (optional)</label>
+                        <input type="text" id="expOrderRef" placeholder="Supplier order number" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500 font-mono">
+                    </div>
+                </div>
+
+                <!-- Shown only for categories linked to merchandise -->
+                <div id="expProductBlock" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Product</label>
+                        <select id="expProduct" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500"></select>
+                        <p class="text-[10px] text-slate-400 mt-1">Links this cost to the product, so its invested amount and cost per unit update.</p>
+                    </div>
+                    <div id="expQuantityWrapper">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Units bought</label>
+                        <input type="number" step="any" min="0" id="expQuantity" placeholder="e.g. 1000" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:border-rose-500">
+                    </div>
+                </div>
+
+                <!-- Who funded it, and whether the money was inside the app -->
+                <div class="bg-amber-50/60 border border-amber-100 rounded-xl p-4 space-y-3">
+                    <p class="text-xs font-bold text-amber-700 uppercase tracking-wider">Funding</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Funded by</label>
+                            <select id="expFundedBy" onchange="onFundedByChange()" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500"></select>
+                            <p class="text-[10px] text-slate-500 mt-1">Gabriel / Jefferson = partner investment. Earnings = reinvested profit.</p>
+                        </div>
+                        <label class="flex items-start gap-2 text-xs text-slate-600 mt-1 md:mt-6">
+                            <input type="checkbox" id="expOutsideApp" onchange="toggleExpenseOutside()" class="mt-0.5">
+                            <span>Paid with money that is <b>outside the app</b> (a partner's own funds). It won't subtract from any account balance.</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- How it was paid -->
+                <div class="bg-rose-50/50 border border-rose-100 rounded-xl p-4 space-y-4">
+                    <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">Payment</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Method</label>
+                            <select id="expMethod" onchange="toggleExpenseMethodFields()" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500"></select>
+                        </div>
+                        <div id="expAccountWrapper">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Paid from account</label>
+                            <select id="expAccount" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500"></select>
+                        </div>
+                    </div>
+                    <div id="expCustodianWrapper" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Custodian (whose account paid)</label>
+                            <select id="expCustodian" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500">
+                                <option value="Gabriel">Gabriel</option>
+                                <option value="Jefferson">Jefferson</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="expOutsideHint" class="hidden text-[11px] text-amber-700">Outside the app: no account or custodian is needed, only the method (and Bs + rate if paid in bolivares).</p>
+
+                    <div id="expVesContainer" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Amount (VES)</label>
+                            <input type="number" step="any" id="expVes" oninput="calculateExpenseUsd()" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono" value="0">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Exchange Rate</label>
+                            <div class="flex">
+                                <input type="number" step="any" id="expRate" oninput="calculateExpenseUsd()" class="w-full px-3 py-2.5 border border-slate-200 border-r-0 rounded-l-lg text-sm font-mono" value="36.50">
+                                <select id="expRateCurrency" class="w-24 px-2 py-2.5 border border-slate-200 rounded-r-lg text-sm bg-slate-50">
+                                    <option value="USD">Bs/$</option>
+                                    <option value="EUR">Bs/€</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Amount (USD)</label>
+                        <input type="number" step="any" min="0" id="expUsd" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-bold font-mono" value="0">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Receipt Attachment (optional)</label>
+                    <input type="file" id="expReceipt" accept="image/*,.pdf" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-600">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Notes / Description (optional)</label>
+                    <input type="text" id="expNotes" placeholder="e.g. Meta Ads, 7 days" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-rose-500">
+                </div>
+
+                <div class="pt-4 flex justify-end gap-3 mt-6">
+                    <button type="button" onclick="closeExpenseModal()" class="px-5 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-medium shadow-sm transition-all">Save Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Products Catalog Modal -->
+    <div id="productsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 custom-scrollbar">
+            <div class="bg-slate-50 px-6 py-4 flex justify-between items-center border-b border-slate-100 sticky top-0 z-10">
+                <h3 class="text-lg font-bold text-slate-800">Products Catalog</h3>
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="showProductForm()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Add product
+                    </button>
+                    <button type="button" onclick="closeProductsModal()" class="text-slate-400 hover:text-rose-500 transition-colors">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <p class="text-[11px] text-slate-500">
+                    <b>Invested</b> and <b>units</b> = history from before this app + every expense linked to the product.
+                    <b>Cost per unit</b> = invested ÷ units (weighted average across purchases).
+                    <b>Margin</b> = (price − cost) ÷ price.
+                </p>
+
+                <div id="productFormWrapper" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <p id="productFormTitle" class="text-sm font-bold text-slate-700 mb-3">Add product</p>
+                    <form id="productForm" onsubmit="saveProduct(event)" class="space-y-4">
+                        <input type="hidden" id="prodId">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Product name</label>
+                                <input type="text" id="prodName" required placeholder="e.g. Callera" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Variants (comma separated)</label>
+                                <input type="text" id="prodVariants" placeholder="e.g. Negra, Rosada, Azul" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Code (optional)</label>
+                                <input type="text" id="prodCode" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Supplier</label>
+                                <input type="text" id="prodSupplier" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Retail price (USD)</label>
+                                <input type="number" step="any" min="0" id="prodRetail" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Wholesale price (USD)</label>
+                                <input type="number" step="any" min="0" id="prodWholesale" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Wholesale from (units)</label>
+                                <input type="number" step="1" min="1" id="prodWholesaleMin" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Units bought before this app</label>
+                                <input type="number" step="any" min="0" id="prodOpeningUnits" value="0" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Invested before this app (USD, landed)</label>
+                                <input type="number" step="any" min="0" id="prodOpeningInvested" value="0" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+                                <input type="text" id="prodNotes" class="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" id="prodActive" checked> Active (shows up in the expense form)</label>
+                            <div class="flex gap-3">
+                                <button type="button" onclick="hideProductForm()" class="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-white">Cancel</button>
+                                <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-medium">Save product</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="p-3">Product</th>
+                                <th class="p-3">Supplier / Code</th>
+                                <th class="p-3 text-right">Units bought</th>
+                                <th class="p-3 text-right">Invested</th>
+                                <th class="p-3 text-right">Cost / unit</th>
+                                <th class="p-3 text-right">Retail</th>
+                                <th class="p-3 text-right">Wholesale</th>
+                                <th class="p-3 text-center">Edit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productsTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Internal Transfer Modal Form (Single Channel / Note Enabled) -->
     <div id="transferModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 custom-scrollbar">
@@ -498,6 +736,8 @@
 
         let initialBalances = { Gabriel: [], Jefferson: [] };
         let paymentRecords = [];
+        let productsList = [];
+        let productsAvailable = true; // false if the products table doesn't exist yet
         let myChart = null;
 
         /* --- SUPABASE CONNECTION --- */
@@ -552,7 +792,14 @@
                     ves: parseFloat(row.ves) || 0,
                     rate: row.rate ? parseFloat(row.rate) : null,
                     rateCurrency: row.rate_currency,
-                    receiptPath: row.receipt_url
+                    receiptPath: row.receipt_url,
+                    category: row.category,
+                    payee: row.payee,
+                    orderRef: row.order_ref,
+                    fundedBy: row.funded_by,
+                    outsideApp: !!row.outside_app,
+                    productId: row.product_id !== null && row.product_id !== undefined ? row.product_id : null,
+                    quantity: row.quantity !== null && row.quantity !== undefined ? parseFloat(row.quantity) : null
                 }));
 
                 initialBalances = { Gabriel: [], Jefferson: [] };
@@ -565,8 +812,35 @@
                     });
                 });
 
+                // Products live in their own table. If it hasn't been created yet
+                // (migration not run), the rest of the app keeps working.
+                const productsRes = await db.from('products').select('*').order('name');
+                if (productsRes.error) {
+                    console.warn('products table not available:', productsRes.error.message);
+                    productsList = [];
+                    productsAvailable = false;
+                } else {
+                    productsAvailable = true;
+                    productsList = productsRes.data.map(row => ({
+                        id: row.id,
+                        name: row.name,
+                        variants: row.variants || [],
+                        code: row.code,
+                        supplier: row.supplier,
+                        retailPrice: row.retail_price_usd !== null && row.retail_price_usd !== undefined ? parseFloat(row.retail_price_usd) : null,
+                        wholesalePrice: row.wholesale_price_usd !== null && row.wholesale_price_usd !== undefined ? parseFloat(row.wholesale_price_usd) : null,
+                        wholesaleMinQty: row.wholesale_min_qty,
+                        openingUnits: parseFloat(row.opening_units) || 0,
+                        openingInvestedUsd: parseFloat(row.opening_invested_usd) || 0,
+                        active: row.active !== false,
+                        notes: row.notes
+                    }));
+                }
+
                 setSyncStatus('ok', 'Synced with database');
                 renderTable();
+                renderProductsTable();
+                refreshPayeeList();
             } catch (err) {
                 console.error('loadAllData error:', err);
                 const detail = err.message ? ` (${err.message})` : '';
@@ -634,7 +908,9 @@
         function initApp() {
             document.getElementById('date').valueAsDate = new Date();
             document.getElementById('transferDate').valueAsDate = new Date();
+            document.getElementById('expDate').valueAsDate = new Date();
             populateMethodSelects();
+            populateExpenseSelects();
             toggleMethodFields();
             toggleTransferSourceFields();
             updateTransferDestinations();
@@ -1126,6 +1402,338 @@
         }
 
         /* --- RENDER & CHART LOGIC --- */
+        /* ===================== EXPENSES & PRODUCTS ===================== */
+
+        // How each category behaves. "kind" decides whether it counts as an
+        // operating expense or an investment (used by the Results view later).
+        // "product"/"quantity" decide whether the form asks which product and
+        // how many units. Edit this list to add or rename categories.
+        const EXPENSE_CATEGORIES = {
+            "Supplier payment":     { kind: 'investment', product: true,  quantity: true  },
+            "Shipping & logistics": { kind: 'investment', product: true,  quantity: false },
+            "Company setup":        { kind: 'investment', product: false, quantity: false },
+            "Equipment":            { kind: 'investment', product: false, quantity: false },
+            "Advertising":          { kind: 'expense',    product: false, quantity: false },
+            "Services":             { kind: 'expense',    product: false, quantity: false },
+            "Fees & commissions":   { kind: 'expense',    product: false, quantity: false },
+            "Other":                { kind: 'expense',    product: false, quantity: false }
+        };
+        const FUNDED_BY_OPTIONS = ['Gabriel', 'Jefferson', 'Earnings'];
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function getProductById(id) {
+            return productsList.find(prod => prod.id === id) || null;
+        }
+
+        // Units and money invested in one product: what was bought before this
+        // app existed, plus every expense linked to the product.
+        function computeProductStats(prod) {
+            let units = prod.openingUnits || 0;
+            let invested = prod.openingInvestedUsd || 0;
+            paymentRecords.forEach(r => {
+                if (r.type === 'expense' && r.productId === prod.id) {
+                    invested += r.usd;
+                    if (r.category === 'Supplier payment') units += (r.quantity || 0);
+                }
+            });
+            return { units, invested, cost: units > 0 ? invested / units : null };
+        }
+
+        function populateExpenseSelects() {
+            document.getElementById('expCategory').innerHTML = Object.keys(EXPENSE_CATEGORIES).map(c => `<option value="${c}">${c}</option>`).join('');
+            document.getElementById('expFundedBy').innerHTML = FUNDED_BY_OPTIONS.map(f => `<option value="${f}">${f}</option>`).join('');
+            document.getElementById('expMethod').innerHTML = Object.keys(ACCOUNT_STANDARDS).map(m => `<option value="${m}">${METHOD_LABELS[m] || m}</option>`).join('');
+        }
+
+        function refreshExpenseProductSelect() {
+            const select = document.getElementById('expProduct');
+            const options = productsList.filter(prod => prod.active)
+                .map(prod => `<option value="${prod.id}">${escapeHtml(prod.name)}</option>`).join('');
+            select.innerHTML = '<option value="">— No product —</option>' + options;
+        }
+
+        // Suggest payees already used, so "Meta" or "Movistar" stay spelled the same.
+        function refreshPayeeList() {
+            const payees = [...new Set(paymentRecords.filter(r => r.type === 'expense' && r.payee).map(r => r.payee))].sort();
+            document.getElementById('payeeList').innerHTML = payees.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+        }
+
+        function openExpenseModal() {
+            document.getElementById('expenseModal').classList.remove('hidden');
+            refreshExpenseProductSelect();
+            onFundedByChange();
+            onExpenseCategoryChange();
+            toggleExpenseMethodFields();
+        }
+
+        function closeExpenseModal() {
+            document.getElementById('expenseModal').classList.add('hidden');
+            document.getElementById('expenseForm').reset();
+            document.getElementById('expDate').valueAsDate = new Date();
+            refreshExpenseProductSelect();
+            onFundedByChange();
+            onExpenseCategoryChange();
+            toggleExpenseMethodFields();
+        }
+
+        function onExpenseCategoryChange() {
+            const category = document.getElementById('expCategory').value;
+            const cfg = EXPENSE_CATEGORIES[category] || {};
+            document.getElementById('expKindHint').innerText = cfg.kind === 'investment' ? 'Counts as: Investment' : 'Counts as: Expense';
+            document.getElementById('expProductBlock').classList.toggle('hidden', !cfg.product);
+            document.getElementById('expQuantityWrapper').classList.toggle('hidden', !cfg.quantity);
+            if (!cfg.product) document.getElementById('expProduct').value = '';
+            if (!cfg.quantity) document.getElementById('expQuantity').value = '';
+        }
+
+        // Jefferson's own money was never inside the app, so by default his
+        // expenses don't touch any account balance. Gabriel's and Earnings do.
+        function onFundedByChange() {
+            const fundedBy = document.getElementById('expFundedBy').value;
+            document.getElementById('expOutsideApp').checked = (fundedBy === 'Jefferson');
+            toggleExpenseOutside();
+        }
+
+        function toggleExpenseOutside() {
+            const outside = document.getElementById('expOutsideApp').checked;
+            const method = document.getElementById('expMethod').value;
+            const hasAccounts = (ACCOUNT_STANDARDS[method] || []).length > 0;
+            document.getElementById('expAccountWrapper').classList.toggle('hidden', outside || !hasAccounts);
+            document.getElementById('expCustodianWrapper').classList.toggle('hidden', outside);
+            document.getElementById('expOutsideHint').classList.toggle('hidden', !outside);
+        }
+
+        function toggleExpenseMethodFields() {
+            const method = document.getElementById('expMethod').value;
+            document.getElementById('expAccount').innerHTML = generateAccountOptionsHtml(method);
+            const ves = isVesMethod(method);
+            document.getElementById('expVesContainer').classList.toggle('hidden', !ves);
+            const usdInput = document.getElementById('expUsd');
+            usdInput.readOnly = ves;
+            usdInput.classList.toggle('bg-slate-100', ves);
+            if (!ves) document.getElementById('expVes').value = 0;
+            if (ves) calculateExpenseUsd();
+            toggleExpenseOutside();
+        }
+
+        function calculateExpenseUsd() {
+            if (!isVesMethod(document.getElementById('expMethod').value)) return;
+            const ves = parseFloat(document.getElementById('expVes').value) || 0;
+            const rate = parseFloat(document.getElementById('expRate').value) || 0;
+            document.getElementById('expUsd').value = rate > 0 ? (ves / rate).toFixed(2) : '0.00';
+        }
+
+        async function addExpense(event) {
+            event.preventDefault();
+            const category = document.getElementById('expCategory').value;
+            const cfg = EXPENSE_CATEGORIES[category] || {};
+            const method = document.getElementById('expMethod').value;
+            const ves = isVesMethod(method);
+            const outsideApp = document.getElementById('expOutsideApp').checked;
+            const hasAccounts = (ACCOUNT_STANDARDS[method] || []).length > 0;
+            const account = outsideApp ? null : (hasAccounts ? document.getElementById('expAccount').value : 'Physical Cash');
+            const custodian = outsideApp ? null : document.getElementById('expCustodian').value;
+
+            const vesAmount = ves ? (parseFloat(document.getElementById('expVes').value) || 0) : 0;
+            const rate = ves ? (parseFloat(document.getElementById('expRate').value) || 0) : 0;
+            const usd = ves ? (rate > 0 ? +(vesAmount / rate).toFixed(2) : 0) : (parseFloat(document.getElementById('expUsd').value) || 0);
+
+            if (usd <= 0) {
+                alert(ves ? 'Enter the Bs amount and a rate greater than zero.' : 'Enter an amount greater than zero.');
+                return;
+            }
+
+            // Warn (don't silently cap) if the chosen account doesn't hold enough:
+            // the payment really happened, so the usual cause is a missing record.
+            if (!outsideApp) {
+                const available = ves ? computeVesBucketBalance(custodian, method, account) : computeUsdBucketBalance(custodian, method, account);
+                const needed = ves ? vesAmount : usd;
+                if (needed - available > 0.005) {
+                    const unit = ves ? 'Bs ' : '$';
+                    const proceed = confirm(
+                        `${custodian} only has ${unit}${available.toFixed(2)} in ${METHOD_LABELS[method] || method} (${account}), ` +
+                        `and this expense is ${unit}${needed.toFixed(2)}.\n\n` +
+                        `Save anyway? That account will go negative.\n\n` +
+                        `(Cancel and check for a missing payment or exchange, or tick "paid with money outside the app".)`
+                    );
+                    if (!proceed) return;
+                }
+            }
+
+            const productValue = document.getElementById('expProduct').value;
+            const quantityValue = parseFloat(document.getElementById('expQuantity').value);
+            const record = {
+                type: 'expense',
+                date: document.getElementById('expDate').value,
+                category: category,
+                payee: document.getElementById('expPayee').value.trim() || null,
+                order_ref: document.getElementById('expOrderRef').value.trim() || null,
+                funded_by: document.getElementById('expFundedBy').value,
+                outside_app: outsideApp,
+                method: method,
+                account: account,
+                custodian: custodian,
+                usd: usd,
+                ves: vesAmount,
+                notes: document.getElementById('expNotes').value.trim() || null,
+                product_id: cfg.product && productValue ? parseInt(productValue, 10) : null,
+                quantity: cfg.quantity && productValue && Number.isFinite(quantityValue) ? quantityValue : null
+            };
+            if (ves) {
+                record.rate = rate;
+                record.rate_currency = document.getElementById('expRateCurrency').value;
+            }
+
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            const fileInput = document.getElementById('expReceipt');
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Saving...';
+            try {
+                if (fileInput.files.length > 0) {
+                    record.receipt_url = await uploadReceipt(fileInput.files[0]);
+                }
+                await insertRecord(record);
+                closeExpenseModal();
+                await loadAllData();
+            } catch (err) {
+                console.error('addExpense error:', err);
+                alert('Could not save the expense: ' + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Save Expense';
+            }
+        }
+
+        /* ---- Products catalog ---- */
+
+        function openProductsModal() {
+            document.getElementById('productsModal').classList.remove('hidden');
+            hideProductForm();
+            renderProductsTable();
+        }
+
+        function closeProductsModal() {
+            document.getElementById('productsModal').classList.add('hidden');
+            hideProductForm();
+        }
+
+        function showProductForm(id) {
+            const prod = id ? getProductById(id) : null;
+            document.getElementById('productFormTitle').innerText = prod ? 'Edit product' : 'Add product';
+            document.getElementById('prodId').value = prod ? prod.id : '';
+            document.getElementById('prodName').value = prod ? prod.name : '';
+            document.getElementById('prodVariants').value = prod ? prod.variants.join(', ') : '';
+            document.getElementById('prodCode').value = prod && prod.code ? prod.code : '';
+            document.getElementById('prodSupplier').value = prod && prod.supplier ? prod.supplier : '';
+            document.getElementById('prodRetail').value = prod && prod.retailPrice !== null ? prod.retailPrice : '';
+            document.getElementById('prodWholesale').value = prod && prod.wholesalePrice !== null ? prod.wholesalePrice : '';
+            document.getElementById('prodWholesaleMin').value = prod && prod.wholesaleMinQty ? prod.wholesaleMinQty : '';
+            document.getElementById('prodOpeningUnits').value = prod ? prod.openingUnits : 0;
+            document.getElementById('prodOpeningInvested').value = prod ? prod.openingInvestedUsd : 0;
+            document.getElementById('prodNotes').value = prod && prod.notes ? prod.notes : '';
+            document.getElementById('prodActive').checked = prod ? prod.active : true;
+            document.getElementById('productFormWrapper').classList.remove('hidden');
+        }
+
+        function hideProductForm() {
+            document.getElementById('productFormWrapper').classList.add('hidden');
+            document.getElementById('productForm').reset();
+            document.getElementById('prodId').value = '';
+        }
+
+        function renderProductsTable() {
+            const tbody = document.getElementById('productsTableBody');
+            if (!tbody) return;
+            if (productsList.length === 0) {
+                const hint = productsAvailable ? 'No products yet. Use "Add product" to create the first one.' : 'The products table is not available yet. Run the products migration in Supabase first.';
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400 text-sm">${hint}</td></tr>`;
+                return;
+            }
+            const money = n => `$${n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            tbody.innerHTML = productsList.map(prod => {
+                const stats = computeProductStats(prod);
+                const priceCell = (price, minQty) => {
+                    if (price === null || price === undefined) return '<span class="text-slate-300">—</span>';
+                    let marginHtml = '';
+                    if (stats.cost !== null && price > 0) {
+                        const margin = (price - stats.cost) / price * 100;
+                        marginHtml = `<div class="text-[11px] ${margin >= 0 ? 'text-emerald-600' : 'text-rose-600'}">margin ${margin.toFixed(0)}% (${money(price - stats.cost)})</div>`;
+                    }
+                    const minHtml = minQty ? `<div class="text-[10px] text-slate-400">from ${minQty} units</div>` : '';
+                    return `<div class="font-bold text-slate-800">${money(price)}</div>${marginHtml}${minHtml}`;
+                };
+                const variantsHtml = prod.variants.length
+                    ? `<div class="flex flex-wrap gap-1 mt-1">${prod.variants.map(v => `<span class="text-[10px] bg-slate-100 text-slate-600 rounded px-1.5 py-0.5">${escapeHtml(v)}</span>`).join('')}</div>`
+                    : '';
+                return `
+                    <tr class="${prod.active ? '' : 'opacity-50'}">
+                        <td class="p-3 align-top">
+                            <div class="font-semibold text-slate-800">${escapeHtml(prod.name)}${prod.active ? '' : ' <span class="text-[10px] text-slate-400">(inactive)</span>'}</div>
+                            ${variantsHtml}
+                        </td>
+                        <td class="p-3 align-top text-xs text-slate-500">${escapeHtml(prod.supplier || '')}<div class="font-mono">${escapeHtml(prod.code || '')}</div></td>
+                        <td class="p-3 align-top text-right font-mono">${stats.units.toLocaleString('en-US', {maximumFractionDigits: 2})}</td>
+                        <td class="p-3 align-top text-right font-mono">${money(stats.invested)}</td>
+                        <td class="p-3 align-top text-right font-mono font-bold">${stats.cost !== null ? money(stats.cost) : '<span class="text-slate-300">—</span>'}</td>
+                        <td class="p-3 align-top text-right">${priceCell(prod.retailPrice, null)}</td>
+                        <td class="p-3 align-top text-right">${priceCell(prod.wholesalePrice, prod.wholesaleMinQty)}</td>
+                        <td class="p-3 align-top text-center"><button type="button" onclick="showProductForm(${prod.id})" class="text-slate-400 hover:text-blue-600"><i class="fa-solid fa-pen"></i></button></td>
+                    </tr>`;
+            }).join('');
+        }
+
+        async function saveProduct(event) {
+            event.preventDefault();
+            if (!productsAvailable) {
+                alert('The products table is not available yet. Run the products migration in Supabase first.');
+                return;
+            }
+            const numberOrNull = id => {
+                const value = parseFloat(document.getElementById(id).value);
+                return Number.isFinite(value) ? value : null;
+            };
+            const text = id => document.getElementById(id).value.trim();
+            const id = document.getElementById('prodId').value;
+            const minQty = numberOrNull('prodWholesaleMin');
+            const row = {
+                name: text('prodName'),
+                variants: text('prodVariants').split(',').map(v => v.trim()).filter(Boolean),
+                code: text('prodCode') || null,
+                supplier: text('prodSupplier') || null,
+                retail_price_usd: numberOrNull('prodRetail'),
+                wholesale_price_usd: numberOrNull('prodWholesale'),
+                wholesale_min_qty: minQty === null ? null : Math.round(minQty),
+                opening_units: numberOrNull('prodOpeningUnits') || 0,
+                opening_invested_usd: numberOrNull('prodOpeningInvested') || 0,
+                active: document.getElementById('prodActive').checked,
+                notes: text('prodNotes') || null
+            };
+            if (!row.name) return;
+
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Saving...';
+            try {
+                const result = id
+                    ? await db.from('products').update(row).eq('id', parseInt(id, 10))
+                    : await db.from('products').insert([row]);
+                if (result.error) throw result.error;
+                hideProductForm();
+                await loadAllData();
+            } catch (err) {
+                console.error('saveProduct error:', err);
+                alert('Could not save the product: ' + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Save product';
+            }
+        }
+
         function isVesMethod(method) {
             return method === 'Mobile Payment' || method === 'National Transfer';
         }
@@ -1146,6 +1754,8 @@
                     const dMethod = p.destMethod != null ? p.destMethod : p.method;
                     const dAccount = p.destAccount != null ? p.destAccount : p.account;
                     if (!isVesMethod(dMethod) && p.receiver === custodian && dMethod === method && dAccount === account) total += destAmount;
+                } else if (p.type === 'expense') {
+                    if (!p.outsideApp && !isVesMethod(p.method) && p.custodian === custodian && p.method === method && p.account === account) total -= p.usd;
                 } else if (!isVesMethod(p.method) && p.custodian === custodian && p.method === method && p.destination === account) {
                     total += p.usd;
                 }
@@ -1164,6 +1774,8 @@
                 if (p.type === 'transfer') {
                     if (isVesMethod(p.method) && p.sender === custodian && p.method === method && p.account === account) total -= p.ves;
                     if (isVesMethod(p.destMethod) && p.receiver === custodian && p.destMethod === method && p.destAccount === account) total += (p.destVes || 0);
+                } else if (p.type === 'expense') {
+                    if (!p.outsideApp && isVesMethod(p.method) && p.custodian === custodian && p.method === method && p.account === account) total -= p.ves;
                 } else if (isVesMethod(p.method) && p.custodian === custodian && p.method === method && p.destination === account) {
                     total += p.ves;
                 }
@@ -1270,6 +1882,58 @@
                             <td class="p-4 align-top text-xs text-slate-500 max-w-[180px] whitespace-normal">${p.notes || ''}</td>
                             <td class="p-4 text-right font-bold text-slate-900 align-top">${amountHtml}</td>
                             <td class="p-4 text-center text-slate-400 hover:text-slate-600 cursor-pointer align-top"><i class="fa-solid fa-ellipsis"></i></td>
+                        </tr>
+                    `;
+                } else if (p.type === 'expense') {
+                    // Expense / investment: leaves an app account, unless it was paid
+                    // with a partner's own money (outside the app).
+                    if (!p.outsideApp) {
+                        if (isVesMethod(p.method)) addToVesBreakdown(p.custodian, p.method, p.account, -p.ves);
+                        else addToBreakdown(p.custodian, p.method, p.account, -p.usd);
+                    }
+
+                    const expCfg = EXPENSE_CATEGORIES[p.category] || {};
+                    const kindBadge = expCfg.kind === 'investment'
+                        ? '<span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-1 rounded uppercase tracking-wider font-semibold">Investment</span>'
+                        : '<span class="bg-rose-100 text-rose-800 text-[10px] px-2 py-1 rounded uppercase tracking-wider font-semibold">Expense</span>';
+                    const expProduct = p.productId ? getProductById(p.productId) : null;
+                    const detailParts = [p.category || ''];
+                    if (expProduct) detailParts.push(expProduct.name + (p.quantity ? ` × ${p.quantity}` : ''));
+                    if (p.orderRef) detailParts.push(`#${p.orderRef}`);
+                    const fundedClass = {
+                        Gabriel: 'bg-blue-50 text-blue-700 border border-blue-100',
+                        Jefferson: 'bg-indigo-50 text-indigo-700 border border-indigo-100',
+                        Earnings: 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                    }[p.fundedBy] || 'bg-slate-50 text-slate-600 border border-slate-200';
+                    const expRateCell = p.rate ? `<span class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded px-2 py-1 whitespace-nowrap">${p.rate} Bs/${p.rateCurrency === 'EUR' ? '€' : '$'}</span>` : `<span class="text-slate-300 text-xs">—</span>`;
+                    const expAccountHtml = p.outsideApp
+                        ? '<div class="text-xs text-amber-700 mt-0.5">Outside the app (own money)</div>'
+                        : `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.account)}</div>`;
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-rose-50/30 border-b border-slate-50">
+                            <td class="p-4 text-xs font-mono text-slate-500 align-top">${p.date}</td>
+                            <td class="p-4 align-top">
+                                ${kindBadge}
+                                <div class="font-semibold text-slate-700 mt-1">${escapeHtml(p.payee || p.category || 'Expense')}</div>
+                                <div class="text-[11px] text-slate-500">${escapeHtml(detailParts.filter(Boolean).join(' · '))}</div>
+                            </td>
+                            <td class="p-4 align-top">
+                                <div class="text-sm font-medium text-slate-800">${METHOD_LABELS[p.method] || escapeHtml(p.method)}</div>
+                                ${expAccountHtml}
+                            </td>
+                            <td class="p-4 align-top">${expRateCell}</td>
+                            <td class="p-4 align-top text-right text-xs font-mono">${p.ves > 0 ? '<span class="text-rose-600">-Bs ' + p.ves.toLocaleString('es-VE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '</span>' : '<span class="text-slate-300">—</span>'}</td>
+                            <td class="p-4 align-top">
+                                <span class="px-2 py-1 rounded text-xs font-semibold ${fundedClass}">Funded by ${escapeHtml(p.fundedBy || '—')}</span>
+                                ${p.outsideApp ? '' : `<div class="text-[11px] text-slate-500 mt-1">Paid from ${escapeHtml(p.custodian)}</div>`}
+                            </td>
+                            <td class="p-4 align-top text-xs text-slate-500 max-w-[180px] whitespace-normal">${escapeHtml(p.notes || '')}</td>
+                            <td class="p-4 text-right font-bold text-rose-600 align-top">-$${p.usd.toFixed(2)}</td>
+                            <td class="p-4 text-center align-top">
+                                ${p.receiptPath ? `<button onclick="viewReceipt('${p.receiptPath}')" title="View receipt" class="text-slate-400 hover:text-blue-600 cursor-pointer mr-3"><i class="fa-solid fa-paperclip"></i></button>` : ''}
+                                <i class="fa-solid fa-ellipsis text-slate-400 hover:text-slate-600 cursor-pointer"></i>
+                            </td>
                         </tr>
                     `;
                 } else {
